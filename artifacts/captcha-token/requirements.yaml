@@ -1,0 +1,17 @@
+packages:
+  "framer-motion": "For smooth page transitions, success animations, and loading states"
+  "date-fns": "For formatting human-readable timestamps in the history table"
+  "lucide-react": "For UI icons like copy, refresh, check, shield"
+  "clsx": "For conditional class merging"
+  "tailwind-merge": "For merging tailwind classes safely in UI components"
+  "@radix-ui/react-slot": "For composable UI components"
+  "@radix-ui/react-toast": "For copy-to-clipboard toast notifications"
+
+images:
+  - path: "artifacts/captcha-token/public/images/bg-mesh.png"
+    description: "Subtle, dark, abstract wireframe grid or cyber-security data mesh pattern in deep navy blue, very low opacity, minimalist, glowing nodes"
+    aspect_ratio: "16:9"
+
+notes:
+  - "Assuming React Query hooks are exported from @workspace/api-client-react as defined in the context."
+  - "The application uses a strict dark theme by default matching the 'security tool' aesthetic."

@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CAPTCHA Token Generator API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: token
+    description: Token generation operations
 paths:
   /healthz:
     get:
@@ -24,6 +25,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /token/generate:
+    post:
+      operationId: generateToken
+      tags: [token]
+      summary: Generate CAPTCHA token
+      description: Generates a new CAPTCHA verification token
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateTokenRequest"
+      responses:
+        "200":
+          description: Token generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateTokenResponse"
+        "500":
+          description: Token generation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /token/history:
+    get:
+      operationId: getTokenHistory
+      tags: [token]
+      summary: Get token history
+      description: Returns a list of previously generated tokens
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Token history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenHistoryResponse"
+  /token/stats:
+    get:
+      operationId: getTokenStats
+      tags: [token]
+      summary: Get token statistics
+      description: Returns statistics about token generation
+      responses:
+        "200":
+          description: Token statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenStatsResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -33,4 +92,110 @@ components:
           type: string
       required:
         - status
-
+    GenerateTokenRequest:
+      type: object
+      properties:
+        referer:
+          type: string
+          description: Optional referer URL for token generation
+    GenerateTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        token:
+          type: string
+          description: The generated CAPTCHA token
+        tokenId:
+          type: string
+          description: Unique identifier for this token record
+        generatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        metadata:
+          $ref: "#/components/schemas/TokenMetadata"
+      required:
+        - success
+        - token
+        - tokenId
+        - generatedAt
+    TokenMetadata:
+      type: object
+      properties:
+        algorithm:
+          type: string
+        version:
+          type: string
+        captchaType:
+          type: string
+        processingTime:
+          type: number
+    TokenRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+        status:
+          type: string
+          enum: [valid, expired, used]
+        generatedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        metadata:
+          $ref: "#/components/schemas/TokenMetadata"
+      required:
+        - id
+        - token
+        - status
+        - generatedAt
+    TokenHistoryResponse:
+      type: object
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenRecord"
+        total:
+          type: integer
+      required:
+        - tokens
+        - total
+    TokenStatsResponse:
+      type: object
+      properties:
+        totalGenerated:
+          type: integer
+        validTokens:
+          type: integer
+        expiredTokens:
+          type: integer
+        usedTokens:
+          type: integer
+        successRate:
+          type: number
+      required:
+        - totalGenerated
+        - validTokens
+        - expiredTokens
+        - usedTokens
+        - successRate
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - success
+        - error

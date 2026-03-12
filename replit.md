@@ -1,4 +1,18 @@
-# Workspace
+# CAPTCHA Token Generator
+
+## Overview
+
+A web-based CAPTCHA Token Generator tool with a professional dark mode UI. Users can generate cryptographic CAPTCHA verification tokens, view token history, and monitor statistics — all from the browser.
+
+## Features
+
+- **Token Generation** — Generates SHA-256 based CAPTCHA tokens with expiry metadata
+- **Token History** — Recent issuances table with status badges (valid/expired/used)
+- **Live Stats** — Real-time dashboard: total generated, valid active, expired, used, success rate
+- **Copy to Clipboard** — One-click copy for generated tokens
+- **5-minute token expiry** — Tokens auto-expire and update in the database
+
+
 
 ## Overview
 

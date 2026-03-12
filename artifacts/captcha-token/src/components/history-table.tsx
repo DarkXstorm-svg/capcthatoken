@@ -4,16 +4,17 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { History, Copy, RefreshCw, Loader2 } from "lucide-react";
+import { History, Copy, RefreshCw, Loader2, ListChecks, Download, Check } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function HistoryTable() {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [copiedAll, setCopiedAll] = useState(false);
   const { showToast } = useToast();
   
   const { data, isLoading, refetch, isRefetching } = useGetTokenHistory({
-    limit: 10
+    limit: 50
   });
 
   const handleRefresh = async () => {
@@ -29,6 +30,35 @@ export function HistoryTable() {
       description: "Ready to use.",
       variant: "success"
     });
+  };
+
+  const handleCopyAll = () => {
+    const tokens = data?.tokens ?? [];
+    if (!tokens.length) return;
+    navigator.clipboard.writeText(tokens.map((t) => t.token).join("\n"));
+    setCopiedAll(true);
+    setTimeout(() => setCopiedAll(false), 2000);
+    showToast({
+      title: "All Tokens Copied",
+      description: `${tokens.length} tokens copied to clipboard.`,
+      variant: "success",
+    });
+  };
+
+  const handleDownloadAll = () => {
+    const tokens = data?.tokens ?? [];
+    if (!tokens.length) return;
+    const content = tokens.map((t) => t.token).join("\n");
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tokens_${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast({ title: "Downloaded", description: `token.txt saved with ${tokens.length} token(s).` });
   };
 
   const getStatusBadge = (status: string) => {
@@ -51,21 +81,52 @@ export function HistoryTable() {
 
   return (
     <Card className="mt-8 border-t-4 border-t-secondary">
-      <CardHeader className="flex flex-row items-center justify-between py-4">
+      <CardHeader className="flex flex-row items-center justify-between py-4 flex-wrap gap-2">
         <CardTitle className="text-lg flex items-center gap-2">
           <History className="w-5 h-5 text-muted-foreground" />
           Recent Issuances
+          {data?.total ? (
+            <span className="text-xs font-normal text-muted-foreground">({data.total} total)</span>
+          ) : null}
         </CardTitle>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={handleRefresh}
-          disabled={isRefetching || isLoading}
-          className="h-8"
-        >
-          <RefreshCw className={`w-4 h-4 mr-2 ${isRefetching || isRefreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          {(data?.tokens?.length ?? 0) > 0 && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleCopyAll}
+                className="h-8 text-muted-foreground hover:text-primary"
+              >
+                {copiedAll ? (
+                  <Check className="w-4 h-4 mr-1.5 text-green-400" />
+                ) : (
+                  <ListChecks className="w-4 h-4 mr-1.5" />
+                )}
+                {copiedAll ? "Copied!" : "Copy All"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDownloadAll}
+                className="h-8 text-muted-foreground hover:text-primary"
+              >
+                <Download className="w-4 h-4 mr-1.5" />
+                token.txt
+              </Button>
+            </>
+          )}
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={handleRefresh}
+            disabled={isRefetching || isLoading}
+            className="h-8"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${isRefetching || isRefreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">

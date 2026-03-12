@@ -43,6 +43,33 @@ export const GenerateTokenResponse = zod.object({
 });
 
 /**
+ * Generates multiple CAPTCHA verification tokens in one request
+ * @summary Generate multiple CAPTCHA tokens
+ */
+export const generateTokenBatchBodyCountDefault = 1;
+export const generateTokenBatchBodyCountMax = 500;
+
+export const GenerateTokenBatchBody = zod.object({
+  count: zod
+    .number()
+    .min(1)
+    .max(generateTokenBatchBodyCountMax)
+    .default(generateTokenBatchBodyCountDefault)
+    .describe("Number of tokens to generate"),
+  referer: zod
+    .string()
+    .optional()
+    .describe("Optional referer URL for token generation"),
+});
+
+export const GenerateTokenBatchResponse = zod.object({
+  success: zod.boolean(),
+  tokens: zod.array(zod.string()).describe("Array of generated CAPTCHA tokens"),
+  count: zod.number(),
+  generatedAt: zod.date(),
+});
+
+/**
  * Returns a list of previously generated tokens
  * @summary Get token history
  */

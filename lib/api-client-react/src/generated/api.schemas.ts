@@ -14,6 +14,25 @@ export interface GenerateTokenRequest {
   referer?: string;
 }
 
+export interface GenerateTokenBatchRequest {
+  /**
+   * Number of tokens to generate
+   * @minimum 1
+   * @maximum 500
+   */
+  count: number;
+  /** Optional referer URL for token generation */
+  referer?: string;
+}
+
+export interface GenerateTokenBatchResponse {
+  success: boolean;
+  /** Array of generated CAPTCHA tokens */
+  tokens: string[];
+  count: number;
+  generatedAt: string;
+}
+
 export interface TokenMetadata {
   algorithm?: string;
   version?: string;

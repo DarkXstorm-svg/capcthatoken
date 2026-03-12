@@ -169,4 +169,49 @@ router.get("/stats", async (req, res) => {
   }
 });
 
+router.post("/generate-batch", async (req, res) => {
+  const startTime = Date.now();
+  try {
+    const rawCount = req.body?.count ?? 1;
+    const count = Math.min(Math.max(parseInt(String(rawCount), 10) || 1, 1), 500);
+
+    await expireOldTokens();
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
+    const processingTime = Date.now() - startTime;
+
+    const generatedTokens: string[] = [];
+
+    const rows = Array.from({ length: count }, () => {
+      const token = generateCaptchaToken();
+      generatedTokens.push(token);
+      return {
+        tokenId: generateTokenId(),
+        token,
+        status: "valid" as const,
+        algorithm: "SHA-256",
+        version: "v1.1",
+        captchaType: "web-token",
+        processingTime,
+        generatedAt: now,
+        expiresAt,
+      };
+    });
+
+    await db.insert(tokensTable).values(rows);
+
+    res.json({
+      success: true,
+      tokens: generatedTokens,
+      count: generatedTokens.length,
+      generatedAt: now.toISOString(),
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("Batch generation error:", msg);
+    res.status(500).json({ success: false, error: "batch_failed", message: "Failed to generate tokens" });
+  }
+});
+
 export default router;

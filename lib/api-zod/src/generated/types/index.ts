@@ -7,6 +7,8 @@
  */
 
 export * from "./errorResponse";
+export * from "./generateTokenBatchRequest";
+export * from "./generateTokenBatchResponse";
 export * from "./generateTokenRequest";
 export * from "./generateTokenResponse";
 export * from "./getTokenHistoryParams";

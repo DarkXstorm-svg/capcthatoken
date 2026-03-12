@@ -18,6 +18,8 @@ import type {
 
 import type {
   ErrorResponse,
+  GenerateTokenBatchRequest,
+  GenerateTokenBatchResponse,
   GenerateTokenRequest,
   GenerateTokenResponse,
   GetTokenHistoryParams,
@@ -196,6 +198,94 @@ export const useGenerateToken = <
   TContext
 > => {
   return useMutation(getGenerateTokenMutationOptions(options));
+};
+
+/**
+ * Generates multiple CAPTCHA verification tokens in one request
+ * @summary Generate multiple CAPTCHA tokens
+ */
+export const getGenerateTokenBatchUrl = () => {
+  return `/api/token/generate-batch`;
+};
+
+export const generateTokenBatch = async (
+  generateTokenBatchRequest: GenerateTokenBatchRequest,
+  options?: RequestInit,
+): Promise<GenerateTokenBatchResponse> => {
+  return customFetch<GenerateTokenBatchResponse>(getGenerateTokenBatchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateTokenBatchRequest),
+  });
+};
+
+export const getGenerateTokenBatchMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateTokenBatch>>,
+    TError,
+    { data: BodyType<GenerateTokenBatchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateTokenBatch>>,
+  TError,
+  { data: BodyType<GenerateTokenBatchRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateTokenBatch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateTokenBatch>>,
+    { data: BodyType<GenerateTokenBatchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateTokenBatch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateTokenBatchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateTokenBatch>>
+>;
+export type GenerateTokenBatchMutationBody =
+  BodyType<GenerateTokenBatchRequest>;
+export type GenerateTokenBatchMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate multiple CAPTCHA tokens
+ */
+export const useGenerateTokenBatch = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateTokenBatch>>,
+    TError,
+    { data: BodyType<GenerateTokenBatchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateTokenBatch>>,
+  TError,
+  { data: BodyType<GenerateTokenBatchRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateTokenBatchMutationOptions(options));
 };
 
 /**

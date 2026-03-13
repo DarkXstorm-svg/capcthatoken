@@ -211,4 +211,15 @@ router.post("/generate-batch", async (req, res) => {
   }
 });
 
+router.delete("/all", async (_req, res) => {
+  try {
+    await db.delete(tokensTable);
+    res.json({ success: true, message: "All tokens deleted." });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("Delete all error:", msg);
+    res.status(500).json({ success: false, error: "delete_failed", message: msg });
+  }
+});
+
 export default router;

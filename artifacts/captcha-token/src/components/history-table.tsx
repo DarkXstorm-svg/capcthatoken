@@ -1,17 +1,21 @@
 import { useState } from "react";
-import { useGetTokenHistory } from "@workspace/api-client-react";
+import { useGetTokenHistory, getGetTokenStatsQueryKey } from "@workspace/api-client-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { History, Copy, RefreshCw, Loader2, ListChecks, Download, Check } from "lucide-react";
+import { History, Copy, RefreshCw, Loader2, ListChecks, Download, Check, Trash2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function HistoryTable() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { showToast } = useToast();
+  const queryClient = useQueryClient();
   
   const { data, isLoading, refetch, isRefetching } = useGetTokenHistory({
     limit: 50
@@ -43,6 +47,27 @@ export function HistoryTable() {
       description: `${tokens.length} tokens copied to clipboard.`,
       variant: "success",
     });
+  };
+
+  const handleDeleteAll = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      setTimeout(() => setConfirmDelete(false), 3000);
+      return;
+    }
+    setIsDeleting(true);
+    setConfirmDelete(false);
+    try {
+      const res = await fetch("/api/token/all", { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      await refetch();
+      queryClient.invalidateQueries({ queryKey: getGetTokenStatsQueryKey() });
+      showToast({ title: "Cleared", description: "All tokens have been deleted.", variant: "success" });
+    } catch {
+      showToast({ title: "Error", description: "Could not delete tokens.", variant: "destructive" });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleDownloadAll = () => {
@@ -116,6 +141,20 @@ export function HistoryTable() {
               </Button>
             </>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDeleteAll}
+            disabled={isDeleting || (data?.tokens?.length ?? 0) === 0}
+            className={`h-8 ${confirmDelete ? "text-red-400 hover:text-red-300" : "text-muted-foreground hover:text-red-400"}`}
+          >
+            {isDeleting ? (
+              <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+            ) : (
+              <Trash2 className="w-4 h-4 mr-1.5" />
+            )}
+            {confirmDelete ? "Confirm?" : "Delete All"}
+          </Button>
           <Button 
             variant="ghost" 
             size="sm" 

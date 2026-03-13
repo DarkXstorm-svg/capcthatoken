@@ -1,25 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db, tokensTable } from "@workspace/db";
 import { eq, desc, count, sql } from "drizzle-orm";
-import { GenerateTokenResponse } from "@workspace/api-zod";
 import crypto from "crypto";
+import { generateRealToken, warmup } from "../yidun-service.js";
 
 const router: IRouter = Router();
 
-function generateCaptchaToken(): string {
-  const chars = "aZbY0cXdW1eVf2Ug3Th4SiR5jQk6PlO7mNn8MoL9pKqJrIsHtGuFvEwDxCyBzA";
-  const timestamp = Date.now().toString(36);
-  const randomPart1 = crypto.randomBytes(16).toString("hex");
-  const randomPart2 = Array.from({ length: 32 }, () =>
-    chars[Math.floor(Math.random() * chars.length)]
-  ).join("");
-  const checksum = crypto
-    .createHash("sha256")
-    .update(randomPart1 + timestamp)
-    .digest("hex")
-    .slice(0, 16);
-  return `${randomPart2}${timestamp}${checksum}${randomPart1.slice(0, 8)}`;
-}
+warmup().catch(() => {});
 
 function generateTokenId(): string {
   return crypto.randomUUID();
@@ -39,36 +26,31 @@ router.post("/generate", async (req, res) => {
   try {
     await expireOldTokens();
 
-    const token = generateCaptchaToken();
+    const token = await generateRealToken();
+    const processingTime = Date.now() - startTime;
+
+    if (!token) {
+      return res.status(502).json({
+        success: false,
+        error: "captcha_failed",
+        message: "Could not solve CAPTCHA. Yidun returned invalid result.",
+      });
+    }
+
     const tokenId = generateTokenId();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-    const processingTime = Date.now() - startTime;
 
     await db.insert(tokensTable).values({
       tokenId,
       token,
       status: "valid",
-      algorithm: "SHA-256",
-      version: "v1.1",
-      captchaType: "web-token",
+      algorithm: "Yidun-v3",
+      version: "v2.28.5",
+      captchaType: "click-captcha-7",
       processingTime,
       generatedAt: now,
       expiresAt,
-    });
-
-    GenerateTokenResponse.parse({
-      success: true,
-      token,
-      tokenId,
-      generatedAt: now,
-      expiresAt,
-      metadata: {
-        algorithm: "SHA-256",
-        version: "v1.1",
-        captchaType: "web-token",
-        processingTime,
-      },
     });
 
     res.json({
@@ -78,23 +60,22 @@ router.post("/generate", async (req, res) => {
       generatedAt: now.toISOString(),
       expiresAt: expiresAt.toISOString(),
       metadata: {
-        algorithm: "SHA-256",
-        version: "v1.1",
-        captchaType: "web-token",
+        algorithm: "Yidun-v3",
+        version: "v2.28.5",
+        captchaType: "click-captcha-7",
         processingTime,
       },
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("Token generation error:", msg);
-    res.status(500).json({ success: false, error: "generation_failed", message: "Failed to generate token" });
+    res.status(500).json({ success: false, error: "generation_failed", message: msg });
   }
 });
 
 router.get("/history", async (req, res) => {
   try {
-    const limit = Math.min(parseInt(String(req.query.limit ?? "20"), 10), 100);
-
+    const limit = Math.min(parseInt(String(req.query.limit ?? "50"), 10), 100);
     await expireOldTokens();
 
     const tokens = await db
@@ -124,7 +105,7 @@ router.get("/history", async (req, res) => {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("History fetch error:", msg);
-    res.status(500).json({ success: false, error: "fetch_failed", message: "Failed to fetch history" });
+    res.status(500).json({ success: false, error: "fetch_failed", message: msg });
   }
 });
 
@@ -165,7 +146,7 @@ router.get("/stats", async (req, res) => {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("Stats fetch error:", msg);
-    res.status(500).json({ success: false, error: "stats_failed", message: "Failed to fetch stats" });
+    res.status(500).json({ success: false, error: "stats_failed", message: msg });
   }
 });
 
@@ -173,44 +154,60 @@ router.post("/generate-batch", async (req, res) => {
   const startTime = Date.now();
   try {
     const rawCount = req.body?.count ?? 1;
-    const count = Math.min(Math.max(parseInt(String(rawCount), 10) || 1, 1), 500);
+    const batchSize = Math.min(Math.max(parseInt(String(rawCount), 10) || 1, 1), 500);
 
     await expireOldTokens();
+
+    const results: string[] = [];
+    const failed: number[] = [];
+
+    for (let i = 0; i < batchSize; i++) {
+      const token = await generateRealToken();
+      if (token) {
+        results.push(token);
+      } else {
+        failed.push(i + 1);
+      }
+    }
+
+    if (results.length === 0) {
+      return res.status(502).json({
+        success: false,
+        error: "all_failed",
+        message: "No tokens could be generated. CAPTCHA solving failed for all attempts.",
+        failed: batchSize,
+      });
+    }
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
     const processingTime = Date.now() - startTime;
 
-    const generatedTokens: string[] = [];
-
-    const rows = Array.from({ length: count }, () => {
-      const token = generateCaptchaToken();
-      generatedTokens.push(token);
-      return {
-        tokenId: generateTokenId(),
-        token,
-        status: "valid" as const,
-        algorithm: "SHA-256",
-        version: "v1.1",
-        captchaType: "web-token",
-        processingTime,
-        generatedAt: now,
-        expiresAt,
-      };
-    });
+    const rows = results.map((token) => ({
+      tokenId: generateTokenId(),
+      token,
+      status: "valid" as const,
+      algorithm: "Yidun-v3",
+      version: "v2.28.5",
+      captchaType: "click-captcha-7",
+      processingTime,
+      generatedAt: now,
+      expiresAt,
+    }));
 
     await db.insert(tokensTable).values(rows);
 
     res.json({
       success: true,
-      tokens: generatedTokens,
-      count: generatedTokens.length,
+      tokens: results,
+      count: results.length,
+      failed: failed.length,
       generatedAt: now.toISOString(),
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("Batch generation error:", msg);
-    res.status(500).json({ success: false, error: "batch_failed", message: "Failed to generate tokens" });
+    res.status(500).json({ success: false, error: "batch_failed", message: msg });
   }
 });
 
